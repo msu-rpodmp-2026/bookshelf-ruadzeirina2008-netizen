@@ -47,10 +47,9 @@ abstract interface class Exportable {
 }
 
 // Задание 2 + 6: Класс Book
-class Book extends LibraryItem 
-    with Rateable, Loggable 
+class Book extends LibraryItem
+    with Rateable, Loggable
     implements Searchable, Exportable, Comparable<Book> {
-  
   @override
   final String title;
   final String author;
@@ -68,21 +67,22 @@ class Book extends LibraryItem
     Set<String>? genres,
     this.status = ReadingStatus.planned,
     double? rating,
-  })  : genres = genres ?? {},
-        _rating = rating {
+  }) : genres = genres ?? {},
+       _rating = rating {
     if (rating != null && (rating < 0 || rating > 5)) {
       throw ArgumentError('Оценка должна быть от 0 до 5');
     }
   }
 
   // Геттеры
-  String get shortTitle => title.length > 20 ? '${title.substring(0, 17)}...' : title;
+  String get shortTitle =>
+      title.length > 20 ? '${title.substring(0, 17)}...' : title;
   double get readingHours => pages / 50;
   int get age => DateTime.now().year - year;
   bool get isRated => _rating != null;
 
   double? get rating => _rating;
-  
+
   set rating(double? value) {
     if (value != null && (value < 0 || value > 5)) {
       throw ArgumentError('Оценка должна быть от 0 до 5');
@@ -101,15 +101,15 @@ class Book extends LibraryItem
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': runtimeType.toString(),
-        'title': title,
-        'author': author,
-        'year': year,
-        'pages': pages,
-        'genres': genres.toList(),
-        'status': status.name,
-        'rating': _rating,
-      };
+    'type': runtimeType.toString(),
+    'title': title,
+    'author': author,
+    'year': year,
+    'pages': pages,
+    'genres': genres.toList(),
+    'status': status.name,
+    'rating': _rating,
+  };
 
   @override
   String describe() => '«$title» — $author, $year г., $pages стр.';
@@ -216,5 +216,6 @@ class AudioBook extends Book {
   double get readingHours => duration.inMinutes / 60;
 
   @override
-  String describe() => '«$title» [Аудио] — $author, читает $narrator, ${duration.inMinutes} мин.';
+  String describe() =>
+      '«$title» [Аудио] — $author, читает $narrator, ${duration.inMinutes} мин.';
 }

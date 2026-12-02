@@ -12,8 +12,6 @@ enum ReadingStatus {
 
   bool get isDone => this == ReadingStatus.finished;
 
-  static ReadingStatus fromName(String name) => values.firstWhere(
-        (s) => s.name == name,
-        orElse: () => planned,
-      );
+  static ReadingStatus fromName(String name) =>
+      values.firstWhere((s) => s.name == name, orElse: () => planned);
 }
