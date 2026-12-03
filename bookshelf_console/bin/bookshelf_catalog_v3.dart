@@ -149,11 +149,14 @@ void main() async {
         stdout.write('Введите запрос для поиска в Open Library: ');
         final queryInput = stdin.readLineSync(encoding: utf8);
         if (queryInput == null || queryInput.trim().isEmpty) break;
-        
+
         try {
           print('Ищем в Open Library...');
-          final foundBooks = await openLibraryService.search(queryInput.trim(), limit: 10);
-          
+          final foundBooks = await openLibraryService.search(
+            queryInput.trim(),
+            limit: 10,
+          );
+
           if (foundBooks.isEmpty) {
             print('Ничего не найдено.');
             break;
