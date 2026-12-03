@@ -1,56 +1,71 @@
 import 'dart:io';
 import 'dart:convert';
 
-import 'package:bookshelf_console/models/book.dart';
 import 'package:bookshelf_console/models/library.dart';
-import 'package:bookshelf_console/models/reading_status.dart';
+import 'package:bookshelf_console/models/book.dart'; 
+import 'package:bookshelf_console/models/reading_status.dart'; 
+import 'package:bookshelf_console/storage/library_storage.dart';
 
-void main() {
+// ВАЖНО: добавлено async, так как мы работаем с файлами
+void main() async {
+  final storage = LibraryStorage('data');
   final library = Library<Book>();
 
-  library.add(
-    Book(
-      title: 'Основы Dart',
-      author: 'С. А. Чернышев',
-      year: 2024,
-      pages: 521,
-      genres: {'учебник'},
-      status: ReadingStatus.reading,
-    ),
-  );
-  library.add(
-    PaperBook(
-      title: 'Мастер и Маргарита',
-      author: 'М. А. Булгаков',
-      year: 1967,
-      pages: 480,
-      genres: {'роман'},
-      status: ReadingStatus.finished,
-      shelf: 'A1',
-    ),
-  );
-  library.add(
-    EBook(
-      title: 'Дюна',
-      author: 'Ф. Герберт',
-      year: 1965,
-      pages: 800,
-      genres: {'фантастика'},
-      format: 'PDF',
-      sizeMb: 2.5,
-    ),
-  );
-  library.add(
-    AudioBook(
-      title: '1984',
-      author: 'Дж. Оруэлл',
-      year: 1949,
-      pages: 320,
-      genres: {'фантастика'},
-      duration: Duration(hours: 10, minutes: 30),
-      narrator: 'Иван Иванов',
-    ),
-  );
+  // 1. ЗАГРУЗКА ДАННЫХ ПРИ СТАРТЕ
+  print('Загрузка данных из файла...');
+  final loadedBooks = await storage.load();
+  for (var b in loadedBooks) {
+    library.add(b);
+  }
+
+  // Если файла не было (и загрузилось 0 книг), добавляем тестовые
+  if (library.items.isEmpty) {
+    library.add(
+      Book(
+        title: 'Основы Dart',
+        author: 'С. А. Чернышев',
+        year: 2024,
+        pages: 521,
+        genres: {'учебник'},
+        status: ReadingStatus.reading,
+      ),
+    );
+    library.add(
+      PaperBook(
+        title: 'Мастер и Маргарита',
+        author: 'М. А. Булгаков',
+        year: 1967,
+        pages: 480,
+        genres: {'роман'},
+        status: ReadingStatus.finished,
+        shelf: 'A1',
+      ),
+    );
+    library.add(
+      EBook(
+        title: 'Дюна',
+        author: 'Ф. Герберт',
+        year: 1965,
+        pages: 800,
+        genres: {'фантастика'},
+        format: 'PDF',
+        sizeMb: 2.5,
+      ),
+    );
+    library.add(
+      AudioBook(
+        title: '1984',
+        author: 'Дж. Оруэлл',
+        year: 1949,
+        pages: 320,
+        genres: {'фантастика'},
+        duration: Duration(hours: 10, minutes: 30),
+        narrator: 'Иван Иванов',
+      ),
+    );
+    // Сразу сохраняем их в файл, чтобы они там появились
+    await storage.save(library.items);
+  }
 
   var running = true;
   while (running) {
@@ -124,6 +139,10 @@ void main() {
         print('b1 == b2: ${b1 == b2}');
         print('Размер Set (должен быть 1): ${{b1, b2}.length}');
         break;
+      case '5':
+        // Задание 4 (Лаба 4): Экспорт в CSV
+        await storage.exportCsv(library.items);
+        break;
       case '0':
         running = false;
         break;
@@ -131,6 +150,10 @@ void main() {
         print('Неизвестная команда');
     }
   }
+
+  // 2. СОХРАНЕНИЕ ДАННЫХ ПРИ ВЫХОДЕ
+  await storage.save(library.items);
+  print('\nДанные сохранены. Всего записей: ${library.items.length}');
 }
 
 void printMenu() {
@@ -139,5 +162,6 @@ void printMenu() {
   print('2. Поиск');
   print('3. Сортировка по названию');
   print('4. Демонстрация ООП');
+  print('5. Экспорт в CSV'); // Добавлен новый пункт
   print('0. Выход');
 }
