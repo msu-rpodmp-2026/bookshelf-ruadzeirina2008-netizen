@@ -1,56 +1,72 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:async'; // Для TimeoutException
 
-import 'package:bookshelf_console/models/book.dart';
 import 'package:bookshelf_console/models/library.dart';
+import 'package:bookshelf_console/models/book.dart';
 import 'package:bookshelf_console/models/reading_status.dart';
+import 'package:bookshelf_console/storage/library_storage.dart';
+import 'package:bookshelf_console/services/open_library_service.dart';
 
-void main() {
+void main() async {
+  final openLibraryService = OpenLibraryService();
+  final storage = LibraryStorage('data');
   final library = Library<Book>();
 
-  library.add(
-    Book(
-      title: 'Основы Dart',
-      author: 'С. А. Чернышев',
-      year: 2024,
-      pages: 521,
-      genres: {'учебник'},
-      status: ReadingStatus.reading,
-    ),
-  );
-  library.add(
-    PaperBook(
-      title: 'Мастер и Маргарита',
-      author: 'М. А. Булгаков',
-      year: 1967,
-      pages: 480,
-      genres: {'роман'},
-      status: ReadingStatus.finished,
-      shelf: 'A1',
-    ),
-  );
-  library.add(
-    EBook(
-      title: 'Дюна',
-      author: 'Ф. Герберт',
-      year: 1965,
-      pages: 800,
-      genres: {'фантастика'},
-      format: 'PDF',
-      sizeMb: 2.5,
-    ),
-  );
-  library.add(
-    AudioBook(
-      title: '1984',
-      author: 'Дж. Оруэлл',
-      year: 1949,
-      pages: 320,
-      genres: {'фантастика'},
-      duration: Duration(hours: 10, minutes: 30),
-      narrator: 'Иван Иванов',
-    ),
-  );
+  // 1. ЗАГРУЗКА ДАННЫХ ПРИ СТАРТЕ
+  print('Загрузка данных из файла...');
+  final loadedBooks = await storage.load();
+  for (var b in loadedBooks) {
+    library.add(b);
+  }
+
+  // Если файла не было (и загрузилось 0 книг), добавляем тестовые
+  if (!await File('data/library.json').exists()) {
+    library.add(
+      Book(
+        title: 'Основы Dart',
+        author: 'С. А. Чернышев',
+        year: 2024,
+        pages: 521,
+        genres: {'учебник'},
+        status: ReadingStatus.reading,
+      ),
+    );
+    library.add(
+      PaperBook(
+        title: 'Мастер и Маргарита',
+        author: 'М. А. Булгаков',
+        year: 1967,
+        pages: 480,
+        genres: {'роман'},
+        status: ReadingStatus.finished,
+        shelf: 'A1',
+      ),
+    );
+    library.add(
+      EBook(
+        title: 'Дюна',
+        author: 'Ф. Герберт',
+        year: 1965,
+        pages: 800,
+        genres: {'фантастика'},
+        format: 'PDF',
+        sizeMb: 2.5,
+      ),
+    );
+    library.add(
+      AudioBook(
+        title: '1984',
+        author: 'Дж. Оруэлл',
+        year: 1949,
+        pages: 320,
+        genres: {'фантастика'},
+        duration: Duration(hours: 10, minutes: 30),
+        narrator: 'Иван Иванов',
+      ),
+    );
+    await storage.save(library.items);
+  }
 
   var running = true;
   while (running) {
@@ -124,6 +140,52 @@ void main() {
         print('b1 == b2: ${b1 == b2}');
         print('Размер Set (должен быть 1): ${{b1, b2}.length}');
         break;
+      case '5':
+        // Задание 4 (Лаба 4): Экспорт в CSV
+        await storage.exportCsv(library.items);
+        break;
+      case '6':
+        // Задание 6 (Лаба 5): Поиск в Open Library
+        stdout.write('Введите запрос для поиска в Open Library: ');
+        final queryInput = stdin.readLineSync(encoding: utf8);
+        if (queryInput == null || queryInput.trim().isEmpty) break;
+
+        try {
+          print('Ищем в Open Library...');
+          final foundBooks = await openLibraryService.search(
+            queryInput.trim(),
+            limit: 10,
+          );
+
+          if (foundBooks.isEmpty) {
+            print('Ничего не найдено.');
+            break;
+          }
+
+          print('\nНайденные книги:');
+          for (var i = 0; i < foundBooks.length; i++) {
+            print('${i + 1}. ${foundBooks[i].title} — ${foundBooks[i].author}');
+          }
+
+          stdout.write('Введите номер для добавления (0 - отмена): ');
+          final choiceInput = stdin.readLineSync(encoding: utf8);
+          final choice = int.tryParse(choiceInput ?? '') ?? 0;
+
+          if (choice > 0 && choice <= foundBooks.length) {
+            library.add(foundBooks[choice - 1]);
+            await storage.save(library.items); // Сохраняем в файл
+            print('Книга добавлена в каталог!');
+          }
+        } on SocketException {
+          print('Нет соединения с сетью. Работаем с локальным каталогом.');
+        } on TimeoutException {
+          print('Сервис не ответил за 10 секунд. Повторите попытку позже.');
+        } on FormatException {
+          print('Сервис вернул данные в неожиданном формате.');
+        } catch (e) {
+          print('Ошибка сервиса: $e');
+        }
+        break;
       case '0':
         running = false;
         break;
@@ -131,6 +193,11 @@ void main() {
         print('Неизвестная команда');
     }
   }
+
+  // 2. СОХРАНЕНИЕ ДАННЫХ ПРИ ВЫХОДЕ
+  await storage.save(library.items);
+  print('\nДанные сохранены. Всего записей: ${library.items.length}');
+  openLibraryService.dispose();
 }
 
 void printMenu() {
@@ -139,5 +206,7 @@ void printMenu() {
   print('2. Поиск');
   print('3. Сортировка по названию');
   print('4. Демонстрация ООП');
+  print('5. Экспорт в CSV');
+  print('6. Поиск в Open Library');
   print('0. Выход');
 }
