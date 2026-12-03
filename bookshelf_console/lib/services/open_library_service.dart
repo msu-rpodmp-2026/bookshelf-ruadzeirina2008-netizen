@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
+
 import '../models/book.dart';
 
 class OpenLibraryService {
@@ -8,23 +10,27 @@ class OpenLibraryService {
 
   Future<List<Book>> search(String query, {int limit = 20}) async {
     if (query.trim().isEmpty) return [];
-    
+
     final uri = Uri.https('openlibrary.org', '/search.json', {
       'q': query,
       'limit': '$limit',
       'fields': 'title,author_name,first_publish_year,number_of_pages_median,cover_i,subject',
     });
 
-    final response = await _client.get(uri).timeout(const Duration(seconds: 10));
+    final response = await _client
+        .get(uri)
+        .timeout(const Duration(seconds: 10));
 
     if (response.statusCode != 200) {
       throw Exception('Open Library вернул ${response.statusCode}');
     }
 
-    final json = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+    final json =
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
     final docs = (json['docs'] as List?) ?? const [];
 
-    return docs.cast<Map<String, dynamic>>()
+    return docs
+        .cast<Map<String, dynamic>>()
         .map(_mapBook)
         .where((b) => b.title.isNotEmpty)
         .toList();
@@ -34,10 +40,12 @@ class OpenLibraryService {
     final title = d['title'] as String? ?? '';
     final authors = d['author_name'] as List?;
     final subjects = d['subject'] as List?;
-    
+
     return Book(
       title: title,
-      author: authors?.isNotEmpty == true ? authors!.first as String : 'Автор неизвестен',
+      author: authors?.isNotEmpty == true
+          ? authors!.first as String
+          : 'Автор неизвестен',
       year: (d['first_publish_year'] as num?)?.toInt() ?? 0,
       pages: (d['number_of_pages_median'] as num?)?.toInt() ?? 0,
       genres: subjects?.take(3).cast<String>().toSet() ?? {},
