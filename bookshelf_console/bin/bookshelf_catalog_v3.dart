@@ -1,15 +1,12 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:async'; // Для TimeoutException
 
 import 'package:bookshelf_console/models/library.dart';
 import 'package:bookshelf_console/models/book.dart';
 import 'package:bookshelf_console/models/reading_status.dart';
 import 'package:bookshelf_console/storage/library_storage.dart';
-import 'package:bookshelf_console/services/open_library_service.dart';
 
 void main() async {
-  final openLibraryService = OpenLibraryService();
   final storage = LibraryStorage('data');
   final library = Library<Book>();
 
@@ -20,7 +17,7 @@ void main() async {
     library.add(b);
   }
 
-  // Если файла не было (и загрузилось 0 книг), добавляем тестовые
+  // Если файла не было, добавляем тестовые книги
   if (!await File('data/library.json').exists()) {
     library.add(
       Book(
@@ -144,48 +141,6 @@ void main() async {
         // Задание 4 (Лаба 4): Экспорт в CSV
         await storage.exportCsv(library.items);
         break;
-      case '6':
-        // Задание 6 (Лаба 5): Поиск в Open Library
-        stdout.write('Введите запрос для поиска в Open Library: ');
-        final queryInput = stdin.readLineSync(encoding: utf8);
-        if (queryInput == null || queryInput.trim().isEmpty) break;
-
-        try {
-          print('Ищем в Open Library...');
-          final foundBooks = await openLibraryService.search(
-            queryInput.trim(),
-            limit: 10,
-          );
-
-          if (foundBooks.isEmpty) {
-            print('Ничего не найдено.');
-            break;
-          }
-
-          print('\nНайденные книги:');
-          for (var i = 0; i < foundBooks.length; i++) {
-            print('${i + 1}. ${foundBooks[i].title} — ${foundBooks[i].author}');
-          }
-
-          stdout.write('Введите номер для добавления (0 - отмена): ');
-          final choiceInput = stdin.readLineSync(encoding: utf8);
-          final choice = int.tryParse(choiceInput ?? '') ?? 0;
-
-          if (choice > 0 && choice <= foundBooks.length) {
-            library.add(foundBooks[choice - 1]);
-            await storage.save(library.items); // Сохраняем в файл
-            print('Книга добавлена в каталог!');
-          }
-        } on SocketException {
-          print('Нет соединения с сетью. Работаем с локальным каталогом.');
-        } on TimeoutException {
-          print('Сервис не ответил за 10 секунд. Повторите попытку позже.');
-        } on FormatException {
-          print('Сервис вернул данные в неожиданном формате.');
-        } catch (e) {
-          print('Ошибка сервиса: $e');
-        }
-        break;
       case '0':
         running = false;
         break;
@@ -197,7 +152,6 @@ void main() async {
   // 2. СОХРАНЕНИЕ ДАННЫХ ПРИ ВЫХОДЕ
   await storage.save(library.items);
   print('\nДанные сохранены. Всего записей: ${library.items.length}');
-  openLibraryService.dispose();
 }
 
 void printMenu() {
@@ -207,6 +161,5 @@ void printMenu() {
   print('3. Сортировка по названию');
   print('4. Демонстрация ООП');
   print('5. Экспорт в CSV');
-  print('6. Поиск в Open Library');
   print('0. Выход');
 }
