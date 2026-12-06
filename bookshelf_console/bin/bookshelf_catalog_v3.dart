@@ -7,7 +7,7 @@ import 'package:bookshelf_console/models/reading_status.dart';
 import 'package:bookshelf_console/storage/library_storage.dart';
 
 void main() async {
-  final storage = LibraryStorage('data');
+  final storage = LibraryStorage('data'); // <--- Вот она, эта переменная
   final library = Library<Book>();
 
   // 1. ЗАГРУЗКА ДАННЫХ ПРИ СТАРТЕ
