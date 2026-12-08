@@ -8,6 +8,12 @@ import 'package:bookshelf_console/models/reading_status.dart';
 import 'package:bookshelf_console/storage/library_storage.dart';
 import 'package:bookshelf_console/services/open_library_service.dart';
 
+// --- ЗАДАНИЕ 2: Имитация длительной операции ---
+Future<String> slowTask(String name, int seconds) async {
+  await Future.delayed(Duration(seconds: seconds));
+  return 'Задача $name завершена';
+}
+
 void main() async {
   final storage = LibraryStorage('data');
   final library = Library<Book>();
@@ -20,7 +26,6 @@ void main() async {
     library.add(b);
   }
 
-  // Если файла не было, добавляем тестовые книги
   if (!await File('data/library.json').exists()) {
     library.add(
       Book(
@@ -148,12 +153,23 @@ void main() async {
         final queryInput = stdin.readLineSync(encoding: utf8);
         if (queryInput == null || queryInput.trim().isEmpty) break;
 
+        // --- ЗАДАНИЕ 6: Индикатор ожидания ---
+        var dots = '';
+        Timer? timer;
+        stdout.write('Ищем в Open Library');
+        timer = Timer.periodic(const Duration(milliseconds: 500), (t) {
+          dots += '.';
+          stdout.write('.'); // Печатаем точки в одной строке
+        });
+
         try {
-          print('Ищем в Open Library...');
           final foundBooks = await openLibraryService.search(
             queryInput.trim(),
             limit: 10,
           );
+
+          timer.cancel(); // Останавливаем таймер
+          print(''); // Переход на новую строку после точек
 
           if (foundBooks.isEmpty) {
             print('Ничего не найдено.');
@@ -175,13 +191,55 @@ void main() async {
             print('Книга добавлена в каталог!');
           }
         } on SocketException {
-          print('Нет соединения с сетью. Работаем с локальным каталогом.');
+          timer.cancel();
+          print('\nНет соединения с сетью. Работаем с локальным каталогом.');
         } on TimeoutException {
-          print('Сервис не ответил за 10 секунд. Повторите попытку позже.');
+          timer.cancel();
+          print('\nСервис не ответил за 10 секунд. Повторите попытку позже.');
         } on FormatException {
-          print('Сервис вернул данные в неожиданном формате.');
+          timer.cancel();
+          print('\nСервис вернул данные в неожиданном формате.');
         } catch (e) {
-          print('Ошибка сервиса: $e');
+          timer.cancel();
+          print('\nОшибка сервиса: $e');
+        } finally {
+          timer.cancel(); // Гарантированная остановка таймера
+        }
+        break;
+      case '7':
+        // --- ЗАДАНИЕ 1 и 2: Демонстрация асинхронности ---
+        print('\n--- ДЕМОНСТРАЦИЯ 1 (Порядок вывода) ---');
+        print('A');
+        Future(() => print('B'));
+        Future.delayed(Duration.zero, () => print('C'));
+        Future.value(0).then((_) => print('D'));
+        scheduleMicrotask(() => print('E'));
+        print('F');
+        // Ожидание, чтобы Future успели выполниться до конца меню
+        await Future.delayed(Duration(milliseconds: 100));
+
+        print('\n--- ДЕМОНСТРАЦИЯ 2 (Future и async/await) ---');
+        final sw = Stopwatch()..start();
+        await slowTask('A', 1);
+        await slowTask('B', 1);
+        await slowTask('C', 1);
+        sw.stop();
+        print('Последовательно: ${sw.elapsedMilliseconds} мс');
+
+        sw.reset();
+        sw.start();
+        await Future.wait([
+          slowTask('A', 1),
+          slowTask('B', 1),
+          slowTask('C', 1),
+        ]);
+        sw.stop();
+        print('Параллельно (Future.wait): ${sw.elapsedMilliseconds} мс');
+
+        try {
+          await slowTask('Быстрая', 1).timeout(Duration(milliseconds: 500));
+        } on TimeoutException {
+          print('Превышено время ожидания (TimeoutException)');
         }
         break;
       case '0':
@@ -205,5 +263,6 @@ void printMenu() {
   print('4. Демонстрация ООП');
   print('5. Экспорт в CSV');
   print('6. Поиск в Open Library');
+  print('7. Демонстрация Future и async'); // <-- Новый пункт для Заданий 1 и 2
   print('0. Выход');
 }
