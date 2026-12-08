@@ -1,6 +1,6 @@
 import 'dart:io';
 import 'dart:convert';
-import 'dart:async';
+import 'dart:async'; // Для Timer, TimeoutException и Future
 
 import 'package:bookshelf_console/models/library.dart';
 import 'package:bookshelf_console/models/book.dart';
@@ -8,7 +8,6 @@ import 'package:bookshelf_console/models/reading_status.dart';
 import 'package:bookshelf_console/storage/library_storage.dart';
 import 'package:bookshelf_console/services/open_library_service.dart';
 
-// --- ЗАДАНИЕ 2: Имитация длительной операции ---
 Future<String> slowTask(String name, int seconds) async {
   await Future.delayed(Duration(seconds: seconds));
   return 'Задача $name завершена';
@@ -19,7 +18,6 @@ void main() async {
   final library = Library<Book>();
   final openLibraryService = OpenLibraryService();
 
-  // 1. ЗАГРУЗКА ДАННЫХ ПРИ СТАРТЕ
   print('Загрузка данных из файла...');
   final loadedBooks = await storage.load();
   for (var b in loadedBooks) {
@@ -154,12 +152,10 @@ void main() async {
         if (queryInput == null || queryInput.trim().isEmpty) break;
 
         // --- ЗАДАНИЕ 6: Индикатор ожидания ---
-        var dots = '';
         Timer? timer;
         stdout.write('Ищем в Open Library');
         timer = Timer.periodic(const Duration(milliseconds: 500), (t) {
-          dots += '.';
-          stdout.write('.'); // Печатаем точки в одной строке
+          stdout.write('.');
         });
 
         try {
@@ -168,8 +164,8 @@ void main() async {
             limit: 10,
           );
 
-          timer.cancel(); // Останавливаем таймер
-          print(''); // Переход на новую строку после точек
+          timer.cancel();
+          print('');
 
           if (foundBooks.isEmpty) {
             print('Ничего не найдено.');
@@ -203,7 +199,7 @@ void main() async {
           timer.cancel();
           print('\nОшибка сервиса: $e');
         } finally {
-          timer.cancel(); // Гарантированная остановка таймера
+          timer.cancel();
         }
         break;
       case '7':
@@ -215,7 +211,6 @@ void main() async {
         Future.value(0).then((_) => print('D'));
         scheduleMicrotask(() => print('E'));
         print('F');
-        // Ожидание, чтобы Future успели выполниться до конца меню
         await Future.delayed(Duration(milliseconds: 100));
 
         print('\n--- ДЕМОНСТРАЦИЯ 2 (Future и async/await) ---');
@@ -263,6 +258,6 @@ void printMenu() {
   print('4. Демонстрация ООП');
   print('5. Экспорт в CSV');
   print('6. Поиск в Open Library');
-  print('7. Демонстрация Future и async'); // <-- Новый пункт для Заданий 1 и 2
+  print('7. Демонстрация Future и async');
   print('0. Выход');
 }
