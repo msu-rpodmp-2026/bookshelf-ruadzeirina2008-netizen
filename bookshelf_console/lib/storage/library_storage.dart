@@ -5,6 +5,16 @@ import 'package:path/path.dart' as p;
 
 import '../models/book.dart';
 
+// Собственное исключение (Задание 5)
+class LibraryFormatException implements Exception {
+  final String message;
+  final int line;
+  LibraryFormatException(this.message, this.line);
+
+  @override
+  String toString() => 'Ошибка в строке $line: $message';
+}
+
 class LibraryStorage {
   final String directory;
   const LibraryStorage(this.directory);
@@ -12,6 +22,7 @@ class LibraryStorage {
   String get _jsonPath => p.join(directory, 'library.json');
   String get _csvPath => p.join(directory, 'library.csv');
 
+  // Загрузка с обработкой исключений (Задание 5)
   Future<List<Book>> load() async {
     final file = File(_jsonPath);
     if (!await file.exists()) {
@@ -37,6 +48,7 @@ class LibraryStorage {
     }
   }
 
+  // Сохранение с записью через временный файл (Задание 3)
   Future<void> save(List<Book> books) async {
     await Directory(directory).create(recursive: true);
     final file = File(_jsonPath);
@@ -46,9 +58,10 @@ class LibraryStorage {
     const encoder = JsonEncoder.withIndent('  ');
 
     await tempFile.writeAsString(encoder.convert(data));
-    await tempFile.rename(file.path);
+    await tempFile.rename(file.path); // Атомарная замена
   }
 
+  // Экспорт в CSV (Задание 4)
   Future<void> exportCsv(List<Book> books) async {
     await Directory(directory).create(recursive: true);
     final buffer = StringBuffer();

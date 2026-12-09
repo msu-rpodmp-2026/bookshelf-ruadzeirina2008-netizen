@@ -74,7 +74,6 @@ class Book extends LibraryItem
     }
   }
 
-  // ВОТ ЗДЕСЬ МЫ ДОБАВИЛИ КОНСТРУКТОР ИЗ JSON (Задание 2 из лабы 4)
   factory Book.fromJson(Map<String, dynamic> j) => Book(
     title: j['title'] as String? ?? 'Без названия',
     author: j['author'] as String? ?? 'Автор неизвестен',
@@ -169,6 +168,8 @@ class Book extends LibraryItem
 
 class PaperBook extends Book with Borrowable {
   final String shelf;
+
+  @override // <--- ВОТ ЗДЕСЬ ДОБАВЛЕНА АННОТАЦИЯ
   bool isBorrowed;
 
   PaperBook({

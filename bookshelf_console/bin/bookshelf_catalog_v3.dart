@@ -1,23 +1,29 @@
 import 'dart:io';
 import 'dart:convert';
+import 'dart:async'; // Для Timer, TimeoutException и Future
 
 import 'package:bookshelf_console/models/library.dart';
 import 'package:bookshelf_console/models/book.dart';
 import 'package:bookshelf_console/models/reading_status.dart';
 import 'package:bookshelf_console/storage/library_storage.dart';
+import 'package:bookshelf_console/services/open_library_service.dart';
+
+Future<String> slowTask(String name, int seconds) async {
+  await Future.delayed(Duration(seconds: seconds));
+  return 'Задача $name завершена';
+}
 
 void main() async {
-  final storage = LibraryStorage('data'); // <--- Вот она, эта переменная
+  final storage = LibraryStorage('data');
   final library = Library<Book>();
+  final openLibraryService = OpenLibraryService();
 
-  // 1. ЗАГРУЗКА ДАННЫХ ПРИ СТАРТЕ
   print('Загрузка данных из файла...');
   final loadedBooks = await storage.load();
   for (var b in loadedBooks) {
     library.add(b);
   }
 
-  // Если файла не было, добавляем тестовые книги
   if (!await File('data/library.json').exists()) {
     library.add(
       Book(
@@ -138,8 +144,98 @@ void main() async {
         print('Размер Set (должен быть 1): ${{b1, b2}.length}');
         break;
       case '5':
-        // Задание 4 (Лаба 4): Экспорт в CSV
         await storage.exportCsv(library.items);
+        break;
+      case '6':
+        stdout.write('Введите запрос для поиска в Open Library: ');
+        final queryInput = stdin.readLineSync(encoding: utf8);
+        if (queryInput == null || queryInput.trim().isEmpty) break;
+
+        // --- ЗАДАНИЕ 6: Индикатор ожидания ---
+        Timer? timer;
+        stdout.write('Ищем в Open Library');
+        timer = Timer.periodic(const Duration(milliseconds: 500), (t) {
+          stdout.write('.');
+        });
+
+        try {
+          final foundBooks = await openLibraryService.search(
+            queryInput.trim(),
+            limit: 10,
+          );
+
+          timer.cancel();
+          print('');
+
+          if (foundBooks.isEmpty) {
+            print('Ничего не найдено.');
+            break;
+          }
+
+          print('\nНайденные книги:');
+          for (var i = 0; i < foundBooks.length; i++) {
+            print('${i + 1}. ${foundBooks[i].title} — ${foundBooks[i].author}');
+          }
+
+          stdout.write('Введите номер для добавления (0 - отмена): ');
+          final choiceInput = stdin.readLineSync(encoding: utf8);
+          final choice = int.tryParse(choiceInput ?? '') ?? 0;
+
+          if (choice > 0 && choice <= foundBooks.length) {
+            library.add(foundBooks[choice - 1]);
+            await storage.save(library.items);
+            print('Книга добавлена в каталог!');
+          }
+        } on SocketException {
+          timer.cancel();
+          print('\nНет соединения с сетью. Работаем с локальным каталогом.');
+        } on TimeoutException {
+          timer.cancel();
+          print('\nСервис не ответил за 10 секунд. Повторите попытку позже.');
+        } on FormatException {
+          timer.cancel();
+          print('\nСервис вернул данные в неожиданном формате.');
+        } catch (e) {
+          timer.cancel();
+          print('\nОшибка сервиса: $e');
+        } finally {
+          timer.cancel();
+        }
+        break;
+      case '7':
+        // --- ЗАДАНИЕ 1 и 2: Демонстрация асинхронности ---
+        print('\n--- ДЕМОНСТРАЦИЯ 1 (Порядок вывода) ---');
+        print('A');
+        Future(() => print('B'));
+        Future.delayed(Duration.zero, () => print('C'));
+        Future.value(0).then((_) => print('D'));
+        scheduleMicrotask(() => print('E'));
+        print('F');
+        await Future.delayed(Duration(milliseconds: 100));
+
+        print('\n--- ДЕМОНСТРАЦИЯ 2 (Future и async/await) ---');
+        final sw = Stopwatch()..start();
+        await slowTask('A', 1);
+        await slowTask('B', 1);
+        await slowTask('C', 1);
+        sw.stop();
+        print('Последовательно: ${sw.elapsedMilliseconds} мс');
+
+        sw.reset();
+        sw.start();
+        await Future.wait([
+          slowTask('A', 1),
+          slowTask('B', 1),
+          slowTask('C', 1),
+        ]);
+        sw.stop();
+        print('Параллельно (Future.wait): ${sw.elapsedMilliseconds} мс');
+
+        try {
+          await slowTask('Быстрая', 1).timeout(Duration(milliseconds: 500));
+        } on TimeoutException {
+          print('Превышено время ожидания (TimeoutException)');
+        }
         break;
       case '0':
         running = false;
@@ -149,9 +245,9 @@ void main() async {
     }
   }
 
-  // 2. СОХРАНЕНИЕ ДАННЫХ ПРИ ВЫХОДЕ
   await storage.save(library.items);
   print('\nДанные сохранены. Всего записей: ${library.items.length}');
+  openLibraryService.dispose();
 }
 
 void printMenu() {
@@ -161,5 +257,7 @@ void printMenu() {
   print('3. Сортировка по названию');
   print('4. Демонстрация ООП');
   print('5. Экспорт в CSV');
+  print('6. Поиск в Open Library');
+  print('7. Демонстрация Future и async');
   print('0. Выход');
 }
